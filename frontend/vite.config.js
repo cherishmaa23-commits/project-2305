@@ -19,12 +19,22 @@ export default defineConfig({
     port: 5173,
     proxy: {
       '/api': {
-        target: 'http://localhost:4000',
+        target: 'http://127.0.0.1:4000',
         changeOrigin: true,
       },
       '/ws': {
-        target: 'ws://localhost:4000',
+        target: 'ws://127.0.0.1:4000',
         ws: true,
+        changeOrigin: true,
+        configure: (proxy) => {
+          proxy.on('proxyReqWs', (_proxyReq, _req, socket) => {
+            socket.on('error', (err) => {
+              if (err?.code !== 'ECONNABORTED' && err?.code !== 'ECONNRESET') {
+                console.error('[vite] ws proxy socket error:', err.message);
+              }
+            });
+          });
+        },
       },
     },
   },

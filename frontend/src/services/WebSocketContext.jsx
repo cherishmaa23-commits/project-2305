@@ -9,26 +9,46 @@ export function WebSocketProvider({ children }) {
   const listenersRef = useRef(new Set());
 
   useEffect(() => {
-    let ws;
-    let reconnectTimer;
+    let ws = null;
+    let connectTimer = null;
+    let reconnectTimer = null;
     let unmounted = false;
 
+    function scheduleReconnect() {
+      if (unmounted) return;
+      clearTimeout(reconnectTimer);
+      reconnectTimer = setTimeout(connect, 4000);
+    }
+
     function connect() {
+      if (unmounted) return;
       try {
-        ws = new WebSocket(APP_CONFIG.wsUrl);
-        ws.onopen = () => {
-          if (!unmounted) setConnected(true);
+        const socket = new WebSocket(APP_CONFIG.wsUrl);
+        ws = socket;
+
+        socket.onopen = () => {
+          if (unmounted) {
+            // Defer closing until handshake finishes so the proxy does not hit write ECONNABORTED.
+            socket.close(1000, 'Component unmounted');
+            return;
+          }
+          setConnected(true);
         };
-        ws.onclose = () => {
+
+        socket.onclose = () => {
           if (!unmounted) {
             setConnected(false);
-            reconnectTimer = setTimeout(connect, 4000);
+            scheduleReconnect();
           }
         };
-        ws.onerror = () => {
-          if (!unmounted) setConnected(false);
+
+        socket.onerror = () => {
+          if (!unmounted) {
+            setConnected(false);
+          }
         };
-        ws.onmessage = (event) => {
+
+        socket.onmessage = (event) => {
           try {
             const parsed = JSON.parse(event.data);
             setLastEvent(parsed);
@@ -39,14 +59,20 @@ export function WebSocketProvider({ children }) {
         };
       } catch {
         setConnected(false);
+        scheduleReconnect();
       }
     }
 
-    connect();
+    // Small delay prevents React StrictMode's immediate dev unmount from aborting a mid-handshake socket.
+    connectTimer = setTimeout(connect, 50);
+
     return () => {
       unmounted = true;
+      clearTimeout(connectTimer);
       clearTimeout(reconnectTimer);
-      if (ws) ws.close();
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.close(1000, 'Component unmounted');
+      }
     };
   }, []);
 

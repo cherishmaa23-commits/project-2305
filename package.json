@@ -1,0 +1,12 @@
+{
+  "name": "ai-emergency-response-platform",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AI-powered emergency response and supply chain coordination platform",
+  "scripts": {
+    "dev:backend": "npm --prefix backend run dev",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "build": "npm --prefix frontend run build",
+    "test:backend": "npm --prefix backend test"
+  }
+}
